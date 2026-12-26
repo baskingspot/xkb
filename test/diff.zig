@@ -108,7 +108,7 @@ fn check(context: *Context, names: *const Names) !?usize {
             return null;
         },
     };
-    defer state.deinit();
+    defer state.deinit(std.heap.c_allocator);
     const map = xkb_keymap_new_from_string(context, text, 1, 0) orelse return error.Reparse;
     defer xkb_keymap_unref(map);
     const ref = xkb_state_new(map) orelse return error.State;

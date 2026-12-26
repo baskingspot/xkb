@@ -129,7 +129,7 @@ test "serialized bindings, masks, groups and text survive freeing the source" {
         defer testing.allocator.free(bytes);
         break :block try State.init(testing.allocator, bytes);
     };
-    defer state.deinit();
+    defer state.deinit(testing.allocator);
     var buf: [4]u8 = undefined;
     try testing.expectEqual('z', state.sym(998));
     try testing.expect(!state.repeats(998));
@@ -175,7 +175,7 @@ test "group changes preserve Shift, Lock and control text across legacy alphabet
         \\};
     ;
     var state: State = try .init(testing.allocator, source);
-    defer state.deinit();
+    defer state.deinit(testing.allocator);
     var buf: [4]u8 = undefined;
     try testing.expect(state.repeats(66));
     try testing.expect(state.repeats(67));
@@ -232,7 +232,7 @@ test "modifier repeat follows compatibility unless the key overrides it" {
     };
     for (sources, [_]bool{ true, false, true, true, false, true, false }) |source, repeats| {
         var state: State = try .init(testing.allocator, source);
-        defer state.deinit();
+        defer state.deinit(testing.allocator);
         try testing.expectEqual(repeats, state.repeats(66));
         try testing.expect(state.repeats(67));
         try testing.expect(!state.repeats(68));
@@ -241,7 +241,7 @@ test "modifier repeat follows compatibility unless the key overrides it" {
 
 test "keypad uses the serialized NumLock binding" {
     var state: State = try .init(testing.allocator, fixture);
-    defer state.deinit();
+    defer state.deinit(testing.allocator);
     var buf: [4]u8 = undefined;
     _ = state.updateMask(0, 0, 16, 0);
     try testing.expectEqual(0xff95, state.sym(9));
@@ -279,7 +279,7 @@ test "AltGr pairs consume Lock only on alphabetic levels, per group" {
         \\};
     ;
     var state: State = try .init(testing.allocator, source);
-    defer state.deinit();
+    defer state.deinit(testing.allocator);
     try testing.expectEqual(0x83, state.consumed(39));
     try testing.expectEqual(0, state.consumed(99));
     _ = state.updateMask(128, 0, 0, 0);
@@ -325,7 +325,7 @@ test "Caps Lock selects the capital beside a letter that has no capital of its o
         \\};
     ;
     var state: State = try .init(testing.allocator, source);
-    defer state.deinit();
+    defer state.deinit(testing.allocator);
     var buf: [4]u8 = undefined;
     const cases = [_][4][]const u8{ .{ "ª", "ჼ", "ǉ", "𝕨" }, .{ "Ó", "Ñ", "ǈ", "𝕎" } };
     for ([_]u32{ 0, 2 }, cases) |lock, texts| {
@@ -338,7 +338,7 @@ test "Caps Lock selects the capital beside a letter that has no capital of its o
 
 fn lifecycle(allocator: std.mem.Allocator) !void {
     var state: State = try .init(allocator, fixture);
-    defer state.deinit();
+    defer state.deinit(allocator);
     try testing.expectEqual('z', state.sym(998));
 }
 
@@ -359,7 +359,7 @@ test "truncated media names in xkbcommon 1.7 serialization do not disable Tab" {
         \\};
     ;
     var state: State = try .init(testing.allocator, map);
-    defer state.deinit();
+    defer state.deinit(testing.allocator);
     try testing.expectEqual(0, state.sym(88));
     try testing.expect(!state.repeats(88));
     try testing.expectEqual(0xff09, state.sym(155));
@@ -399,7 +399,7 @@ test "keymaps from newer XKB data select their levels and lose only unknown symb
         \\};
     ;
     var state: State = try .init(testing.allocator, map);
-    defer state.deinit();
+    defer state.deinit(testing.allocator);
     for ([_]u32{ 0, 64, 8, 32, 128, 16 }, "qsmhlq") |mask, expected| {
         _ = state.updateMask(mask, 0, 0, 0);
         try testing.expectEqual(expected, state.sym(24));

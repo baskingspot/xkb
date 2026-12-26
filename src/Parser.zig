@@ -12,6 +12,7 @@ const tables = @import("tables.zig");
 
 const Parser = @This();
 
+allocator: mem.Allocator,
 state: *State,
 rest: []const u8,
 codes: std.StringHashMapUnmanaged(u32) = .empty,
@@ -21,14 +22,14 @@ symbol_repeat: std.AutoHashMapUnmanaged(u32, bool) = .empty,
 mapped_repeat: std.AutoHashMapUnmanaged(u32, bool) = .empty,
 modifier_repeat: bool = true,
 
-pub fn parse(state: *State, source: []const u8) !void {
+pub fn parse(allocator: mem.Allocator, state: *State, source: []const u8) !void {
     if (source.len > 4 * 1024 * 1024) return error.UnsupportedKeymap;
     if (mem.findScalar(u8, source, 0) != null) return error.InvalidKeymap;
-    var p: Parser = .{ .state = state, .rest = source };
-    defer p.codes.deinit(state.allocator);
-    defer p.types.deinit(state.allocator);
-    defer p.symbol_repeat.deinit(state.allocator);
-    defer p.mapped_repeat.deinit(state.allocator);
+    var p: Parser = .{ .allocator = allocator, .state = state, .rest = source };
+    defer p.codes.deinit(allocator);
+    defer p.types.deinit(allocator);
+    defer p.symbol_repeat.deinit(allocator);
+    defer p.mapped_repeat.deinit(allocator);
     try p.open("xkb_keymap");
     try p.open("xkb_keycodes");
     while (!try p.close()) try p.keycode();
@@ -136,7 +137,7 @@ fn keycode(p: *Parser) !void {
         if (name[0] == '<' and name.len > 2) {
             if (p.codes.count() >= 4096) return error.UnsupportedKeymap;
             if (try p.codes.fetchPut(
-                p.state.allocator,
+                p.allocator,
                 name,
                 code,
             ) != null) return error.InvalidKeymap;
@@ -164,7 +165,7 @@ fn keyType(p: *Parser) !void {
     const name = try p.quoted();
     if (p.types.count() >= 128) return error.UnsupportedKeymap;
     const index = p.state.types.items.len;
-    if (try p.types.fetchPut(p.state.allocator, name, index) != null) return error.InvalidKeymap;
+    if (try p.types.fetchPut(p.allocator, name, index) != null) return error.InvalidKeymap;
     try p.expect("{");
     var t: State.Type = .{};
     try p.expect("modifiers");
@@ -199,7 +200,7 @@ fn keyType(p: *Parser) !void {
         } else return error.UnsupportedKeymap;
         try p.expect(";");
     }
-    try p.state.types.append(p.state.allocator, t);
+    try p.state.types.append(p.allocator, t);
 }
 
 fn indexed(t: []const u8, prefix: []const u8, limit: usize) !usize {
@@ -257,7 +258,7 @@ fn compatibility(p: *Parser) !void {
             p.modifier_repeat = repeat;
         } else if (names.fromName(name)) |sym| {
             const table = if (mapped) &p.mapped_repeat else &p.symbol_repeat;
-            try table.put(p.state.allocator, sym, repeat);
+            try table.put(p.allocator, sym, repeat);
         }
     }
     try p.expect(";");
@@ -380,7 +381,7 @@ fn key(p: *Parser) !void {
     const has_actions = mem.findScalar(bool, &action_groups, true) != null;
     k.virtual_mods = virtual orelse if (has_actions) 0 else virtualMods(&k);
     k.repeat = repeat orelse if (has_actions or first == 0) false else p.symbol_repeat.get(first);
-    if (try p.state.keys.fetchPut(p.state.allocator, code, k) != null) return error.InvalidKeymap;
+    if (try p.state.keys.fetchPut(p.allocator, code, k) != null) return error.InvalidKeymap;
 }
 
 // XKB tests each symbol's case independently. German AltGr+S uses long s

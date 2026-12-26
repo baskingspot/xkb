@@ -8,7 +8,7 @@ A Wayland compositor sends its keymap as expanded XKB text. This package reads t
 const xkb = @import("xkb");
 
 var state: xkb.State = try .init(allocator, keymap);
-defer state.deinit();
+defer state.deinit(allocator);
 _ = state.updateMask(depressed, latched, locked, group);
 var buffer: [4]u8 = undefined;
 const text = state.utf8(evdev_code + 8, &buffer);

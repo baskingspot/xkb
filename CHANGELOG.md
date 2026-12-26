@@ -8,3 +8,7 @@ All notable changes to xkb are recorded here. The format follows
 ### Added
 
 - `State` and the keysym conversions, moved from Framezero.
+
+### Changed
+
+- `State` no longer stores its allocator. Pass the one that `State.init` got to `State.deinit`.

@@ -9,7 +9,6 @@ const xkb = @import("root.zig");
 
 const State = @This();
 
-allocator: mem.Allocator,
 keys: std.AutoHashMapUnmanaged(u32, Key) = .empty,
 types: std.ArrayList(Type) = .empty,
 virtual: [modifier_names.len - 8]u8 = @splat(0),
@@ -76,16 +75,17 @@ pub fn modifier(name: []const u8) ?u16 {
 
 /// Source excludes the terminating NUL and may be freed on return.
 pub fn init(allocator: mem.Allocator, source: []const u8) !State {
-    var state: State = .{ .allocator = allocator };
-    errdefer state.deinit();
-    try Parser.parse(&state, source);
+    var state: State = .{};
+    errdefer state.deinit(allocator);
+    try Parser.parse(allocator, &state, source);
     for (state.types.items) |*key_type| key_type.resolve(&state.virtual);
     return state;
 }
 
-pub fn deinit(self: *State) void {
-    self.keys.deinit(self.allocator);
-    self.types.deinit(self.allocator);
+/// Pass the allocator that init got.
+pub fn deinit(self: *State, allocator: mem.Allocator) void {
+    self.keys.deinit(allocator);
+    self.types.deinit(allocator);
     self.* = undefined;
 }
 
@@ -212,7 +212,7 @@ test "wrap the compositor group before selecting a shorter key's group" {
         \\};
     ;
     var state: State = try .init(testing.allocator, source);
-    defer state.deinit();
+    defer state.deinit(testing.allocator);
     try testing.expect(!state.updateMask(0, 0, 0, 3));
     try testing.expectEqual('a', state.sym(30));
     try testing.expect(state.updateMask(0, 0, 0, 4));
@@ -243,7 +243,7 @@ test "explicit virtual binding selects mixed keypad levels without executing act
         \\};
     ;
     var state: State = try .init(testing.allocator, source);
-    defer state.deinit();
+    defer state.deinit(testing.allocator);
     try testing.expect(!state.repeats(40));
     try testing.expect(state.repeats(42));
     try testing.expectEqual('a', state.sym(41));
@@ -267,7 +267,7 @@ test "explicit actions of any kind leave a key's symbols usable" {
         "Private(type=0x86,data=\")\")",
     }) |action| {
         var state: State = try .init(testing.allocator, prefix ++ action ++ suffix);
-        defer state.deinit();
+        defer state.deinit(testing.allocator);
         try testing.expectEqual('a', state.sym(30));
         try testing.expect(!state.repeats(30));
     }
@@ -310,7 +310,7 @@ test "a virtual modifier on several real ones selects a level only with all of t
         \\};
     ;
     var state: State = try .init(testing.allocator, source);
-    defer state.deinit();
+    defer state.deinit(testing.allocator);
     for ([_]u32{ 0, 4, 8, 12, 1, 5 }, "aaacba") |mask, expected| {
         _ = state.updateMask(mask, 0, 0, 0);
         try testing.expectEqual(expected, state.sym(63));
